@@ -29,6 +29,8 @@ Editor (JSON TipTap) ──PATCH──▶ API ──▶ SQLite (capítulos, bibl
 mode 'draft' ("PDF rápido (rascunho)") usa o mesmo caminho, com o template
 rascunho.latex e sem os elementos pré-textuais.
 "Exportar Markdown" ──GET /export?format=md──▶ pandoc --citeproc -t markdown ──▶ "<título>.md"
+Agente externo ──Bearer /api/agent/*──▶ guard requireAgent ──▶ projeto do token
+   leitura/escrita por partes ──docSurgery──▶ updateChapter + createCommit (agente + emissor)
 ```
 
 ## packages/shared
@@ -45,6 +47,8 @@ Código puro, testável sem servidor ou navegador.
 | `bibtex/format.ts` | Rótulo curto de citação para o editor, ex. "Vaswani et al. (2017)" |
 | `labels.ts` | Normalização e validação de labels (`fig-`, `tab-`, `eq-`) |
 | `latex/latexToDoc.ts` | Detecção de LaTeX colado e conversão para os nós do editor (títulos, listas, tabelas, equações, figuras, citações, referências e blocos de código). Nenhum título colado fica no nível 1 (o nível 1 é o título do capítulo): os níveis são deslocados para o mais alto do trecho virar 2, até 4. `\begin{figure}…\end{figure}` vira um nó `figure` **sem imagem**, com legenda, rótulo `fig-…` e largura (`width=0.6\linewidth` → 60; padrão 80), para o usuário enviar o arquivo no próprio cartão. `verbatim`, `lstlisting` e `minted` viram `codeBlock`: a linguagem (`language=Python`, `\begin{minted}{c++}`) é traduzida para o id de `CODE_LANGUAGES` e `numbers=left`/`linenos` liga `lineNumbers` |
+| `markdown/markdownToDoc.ts` | Markdown (subconjunto do dialeto Pandoc) → JSON do editor; usado pelas edições de agentes externos. Títulos são deslocados para o mais alto virar 2 (até 4), como na colagem de LaTeX |
+| `docSurgery.ts` | Cirurgia de documento: localizar seção (título ou rótulo) e parágrafo (âncora de texto) e inserir/substituir blocos de topo; base das rotas de edição por partes |
 | `code/languages.ts` | Tradução de nomes de sintaxe (`Python`, `C++`, `sh`…) para os ids de `CODE_LANGUAGES`, reconhecimento de ids e rótulo do seletor |
 | `i18n/index.ts`, `i18n/locales/en.json` | Tradução da interface (veja abaixo) |
 
@@ -126,8 +130,8 @@ Labels usam o prefixo do tipo e apenas `[a-z0-9-]` (ex.: `fig-arquitetura`).
 |---|---|
 | `config.ts` | Variáveis de ambiente (`PORT`, `DATA_DIR`, `ADMIN_USERNAME`, `ADMIN_PASSWORD`, `PDF_ENGINE`, `PANDOC_BIN`, `TECTONIC_BIN`) |
 | `db/` | Conexão `node:sqlite`, migrações versionadas, repositórios por entidade |
-| `auth/` | Hash de senha (`crypto.scrypt`), sessões no banco, cookie httpOnly `editmytex_session`, guarda `requireUser`/`requireAdmin` |
-| `routes/` | Uma rota por recurso: `auth`, `users`, `projects`, `chapters`, `images`, `bib`, `compile`, `export`, `presence` |
+| `auth/` | Hash de senha (`crypto.scrypt`), sessões no banco, cookie httpOnly `editmytex_session`, guarda `requireUser`/`requireAdmin` e `requireAgent` (Bearer de agente externo) |
+| `routes/` | Uma rota por recurso: `auth`, `users`, `projects`, `chapters`, `images`, `bib`, `compile`, `export`, `presence`, `agent` e `agent-tokens` |
 | `presence/` | Presença e bloqueio de escrita por capítulo (em memória, sem persistência) |
 | `storage/` | Arquivos de imagem e PDFs em `DATA_DIR` |
 | `compiler/` | Monta o diretório de build, chama o Pandoc (PDF completo, rascunho, DOCX, ZIP e Markdown), traduz erros do LaTeX em mensagens amigáveis; fila com 1 compilação simultânea por projeto |
@@ -315,6 +319,31 @@ Labels usam o prefixo do tipo e apenas `[a-z0-9-]` (ex.: `fig-arquitetura`).
 - Cada rodada de ferramentas de cliente tem executor próprio e no máximo 4 rodadas por pedido;
   `propor_texto` pausa o laço até a decisão do usuário. As ações de escrita usam o mesmo
   capítulo aberto do pedido e são desfazíveis com Ctrl+Z.
+
+### Agentes externos (API REST)
+
+- O dono do projeto emite um token temporário em `POST /api/projects/:id/agent-tokens`
+  (`routes/agent-tokens.ts`). O valor em claro aparece uma única vez; o banco guarda só o
+  SHA-256 (`auth/agent-token.ts`, `db/agent-tokens.ts`). A validade é de 1 a 720 horas
+  (padrão 24) e a revogação é imediata.
+- O token tem **escopo de um projeto**: as rotas `/api/agent/*` não recebem `:id` de projeto.
+  O guard `requireAgent` (`auth/guard.ts`) resolve o Bearer para o usuário-agente e o projeto
+  e preenche `request.agentToken`; sem token, expirado ou revogado, responde 401.
+- Leitura (`routes/agent.ts`): projeto e capítulos, capítulo completo, exportação
+  Markdown/DOCX/ZIP, imagens, bibliografia, siglas e a última compilação. Não há rota de
+  agente para iniciar compilação, alterar configurações, excluir conteúdo ou gerenciar
+  membros e tokens.
+- Escrita: o agente envia `latex`, `markdown` ou o JSON do editor (`doc`); o servidor
+  converte com `latexToDoc`/`markdownToDoc` e aplica a cirurgia de `docSurgery.ts`
+  (seção por título/rótulo, âncora por texto de parágrafo) em `updateChapter`
+  (`routes/agent-edits.ts`, `db/chapters.ts`). O capítulo inteiro só é trocado por
+  `PUT …/content`, que exige `baseContentHash`.
+- Cada escrita grava um ponto com `trigger: 'manual'`; o autor é o usuário-agente
+  (`"<Modelo> via <Agente>"`) e `issuedByName` guarda o emissor do token
+  (`history/commits.ts`). O upload de imagem força o ponto.
+- Concorrência: `baseContentHash` divergente responde 409 com o capítulo atual; bloqueio de
+  presença de uma sessão humana responde 423; âncora/seção ausente responde 404 sem gravar.
+- Referência completa da API: `docs/AGENTES-API.md`.
 
 ## apps/web
 
