@@ -1,6 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
 
-interface Migration {
+export interface Migration {
   version: number;
   name: string;
   sql: string;
@@ -10,7 +10,7 @@ interface Migration {
  * Migrações versionadas. Cada entrada é aplicada uma única vez e registrada
  * em `schema_version`; nunca altere uma migração já publicada.
  */
-const MIGRATIONS: Migration[] = [
+export const MIGRATIONS: Migration[] = [
   {
     version: 1,
     name: 'estrutura_inicial',
@@ -264,6 +264,34 @@ const MIGRATIONS: Migration[] = [
       -- JSON com o capítulo, o trecho, o caractere e o erro do LaTeX de uma
       -- compilação que falhou (CompileErrorDetails); NULL nos demais jobs.
       ALTER TABLE compile_jobs ADD COLUMN details TEXT;
+    `,
+  },
+  {
+    version: 10,
+    name: 'agentes_externos',
+    sql: `
+      -- Usuário-agente: existe em users para assinar o histórico, mas não
+      -- aparece no painel de administração nem na lista de membros.
+      ALTER TABLE users ADD COLUMN is_agent INTEGER NOT NULL DEFAULT 0;
+
+      -- Usuário humano que emitiu o token do agente; NULL nos pontos comuns.
+      ALTER TABLE commits ADD COLUMN issued_by_user_id TEXT REFERENCES users(id) ON DELETE SET NULL;
+
+      -- Token temporário com escopo de um único projeto. Só o hash SHA-256
+      -- fica guardado; o token em claro é devolvido uma única vez na criação.
+      CREATE TABLE agent_tokens (
+        id TEXT PRIMARY KEY,
+        token_hash TEXT NOT NULL UNIQUE,
+        project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+        user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        agent_name TEXT NOT NULL,
+        model TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        expires_at TEXT NOT NULL,
+        revoked_at TEXT
+      );
+      CREATE INDEX idx_agent_tokens_project ON agent_tokens(project_id);
+      CREATE INDEX idx_agent_tokens_user ON agent_tokens(user_id);
     `,
   },
 ];

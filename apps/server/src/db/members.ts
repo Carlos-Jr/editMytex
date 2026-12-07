@@ -26,12 +26,12 @@ export function listMembers(db: DatabaseSync, projectId: string): ProjectMember[
       `SELECT ${MEMBER_COLUMNS}, 'owner' AS role
          FROM projects p
          JOIN users u ON u.id = p.user_id
-        WHERE p.id = ?
+        WHERE p.id = ? AND u.is_agent = 0
         UNION ALL
        SELECT ${MEMBER_COLUMNS}, m.role
          FROM project_members m
          JOIN users u ON u.id = m.user_id
-        WHERE m.project_id = ?`,
+        WHERE m.project_id = ? AND u.is_agent = 0`,
     )
     .all(projectId, projectId) as unknown as MemberRow[];
 

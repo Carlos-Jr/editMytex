@@ -37,12 +37,14 @@ interface CommitRow {
   settings_changed: number;
   bib_changed: number;
   author_name: string | null;
+  issued_by_user_id: string | null;
+  issued_by_name: string | null;
 }
 
 const COMMIT_COLUMNS = `
   c.id, c.project_id, c.author_id, c.trigger, c.label, c.created_at, c.tree_hash,
   c.parent_id, c.total_words, c.changes_json, c.settings_changed, c.bib_changed,
-  u.display_name AS author_name`;
+  c.issued_by_user_id, u.display_name AS author_name, i.display_name AS issued_by_name`;
 
 const TRIGGERS: CommitTrigger[] = [
   'idle',
@@ -98,6 +100,7 @@ function toCommit(row: CommitRow): ProjectCommit {
     projectId: row.project_id,
     authorId: row.author_id,
     authorName: row.author_name ?? '',
+    issuedByName: row.issued_by_name ?? null,
     trigger: toTrigger(row.trigger),
     label: row.label,
     createdAt: row.created_at,
@@ -118,6 +121,7 @@ function queryCommits(
     `SELECT ${COMMIT_COLUMNS}
        FROM commits c
        JOIN users u ON u.id = c.author_id
+       LEFT JOIN users i ON i.id = c.issued_by_user_id
       WHERE ${where}
       ORDER BY c.created_at DESC, c.rowid DESC${limit === undefined ? '' : ' LIMIT ?'}`,
   );
@@ -140,6 +144,7 @@ export function findCommit(
       `SELECT ${COMMIT_COLUMNS}
          FROM commits c
          JOIN users u ON u.id = c.author_id
+         LEFT JOIN users i ON i.id = c.issued_by_user_id
         WHERE c.project_id = ? AND c.id = ?`,
     )
     .get(projectId, commitId) as CommitRow | undefined;
@@ -198,6 +203,8 @@ export interface CreateCommitInput {
   label?: string | null;
   /** Cria o ponto mesmo quando a árvore não mudou (usado pela restauração). */
   force?: boolean;
+  /** Usuário humano que emitiu o token do agente; null nos pontos comuns. */
+  issuedByUserId?: string | null;
 }
 
 function chapterContent(
@@ -340,8 +347,8 @@ export function createCommit(
   db.prepare(
     `INSERT INTO commits
        (id, project_id, author_id, trigger, label, created_at, tree_hash, parent_id,
-        total_words, changes_json, settings_changed, bib_changed)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        total_words, changes_json, settings_changed, bib_changed, issued_by_user_id)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   ).run(
     id,
     input.projectId,
@@ -355,6 +362,7 @@ export function createCommit(
     JSON.stringify(changes),
     previousTree && previousTree.settingsHash !== built.tree.settingsHash ? 1 : 0,
     previousTree && previousTree.bibHash !== built.tree.bibHash ? 1 : 0,
+    input.issuedByUserId ?? null,
   );
 
   pruneHistory(db, options);

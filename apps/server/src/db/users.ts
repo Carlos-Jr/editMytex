@@ -10,6 +10,7 @@ interface UserRow {
   password_hash: string;
   password_salt: string;
   created_at: string;
+  is_agent: number;
 }
 
 export interface UserRecord extends User {
@@ -17,7 +18,8 @@ export interface UserRecord extends User {
   passwordSalt: string;
 }
 
-const USER_COLUMNS = 'id, username, display_name, role, password_hash, password_salt, created_at';
+const USER_COLUMNS =
+  'id, username, display_name, role, password_hash, password_salt, created_at, is_agent';
 
 function toUser(row: UserRow): User {
   return {
@@ -26,6 +28,7 @@ function toUser(row: UserRow): User {
     displayName: row.display_name,
     role: row.role === 'admin' ? 'admin' : 'user',
     createdAt: row.created_at,
+    isAgent: Boolean(row.is_agent),
   };
 }
 
@@ -39,7 +42,9 @@ function toRecord(row: UserRow): UserRecord {
 
 export function listUsers(db: DatabaseSync): User[] {
   const rows = db
-    .prepare(`SELECT ${USER_COLUMNS} FROM users ORDER BY username COLLATE NOCASE ASC`)
+    .prepare(
+      `SELECT ${USER_COLUMNS} FROM users WHERE is_agent = 0 ORDER BY username COLLATE NOCASE ASC`,
+    )
     .all() as unknown as UserRow[];
   return rows.map(toUser);
 }
@@ -65,7 +70,9 @@ export function findUserById(db: DatabaseSync, id: string): UserRecord | null {
 
 export function findUserByUsername(db: DatabaseSync, username: string): UserRecord | null {
   const row = db
-    .prepare(`SELECT ${USER_COLUMNS} FROM users WHERE username = ? COLLATE NOCASE`)
+    .prepare(
+      `SELECT ${USER_COLUMNS} FROM users WHERE username = ? COLLATE NOCASE AND is_agent = 0`,
+    )
     .get(username) as UserRow | undefined;
   return row ? toRecord(row) : null;
 }
@@ -76,14 +83,16 @@ export interface InsertUserInput {
   role: UserRole;
   passwordHash: string;
   passwordSalt: string;
+  isAgent?: boolean;
 }
 
 export function insertUser(db: DatabaseSync, input: InsertUserInput): UserRecord {
   const id = randomUUID();
   const createdAt = new Date().toISOString();
   db.prepare(
-    `INSERT INTO users (id, username, display_name, role, password_hash, password_salt, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO users
+       (id, username, display_name, role, password_hash, password_salt, created_at, is_agent)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
   ).run(
     id,
     input.username,
@@ -92,6 +101,7 @@ export function insertUser(db: DatabaseSync, input: InsertUserInput): UserRecord
     input.passwordHash,
     input.passwordSalt,
     createdAt,
+    input.isAgent ? 1 : 0,
   );
   return {
     id,
@@ -99,6 +109,7 @@ export function insertUser(db: DatabaseSync, input: InsertUserInput): UserRecord
     displayName: input.displayName,
     role: input.role,
     createdAt,
+    isAgent: Boolean(input.isAgent),
     passwordHash: input.passwordHash,
     passwordSalt: input.passwordSalt,
   };
@@ -151,5 +162,6 @@ export function toPublicUser(user: UserRecord): User {
     displayName: user.displayName,
     role: user.role,
     createdAt: user.createdAt,
+    isAgent: user.isAgent ?? false,
   };
 }
