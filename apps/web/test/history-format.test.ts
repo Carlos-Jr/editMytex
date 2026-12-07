@@ -2,10 +2,13 @@ import { describe, expect, it } from 'vitest';
 import type { ChapterContent } from '@editmytex/shared';
 import { compareChapters, diffWords, docToPlainText } from '../src/history/diff';
 import {
+  AGENT_COMMIT_LABEL,
+  agentAttribution,
   commitSummary,
   formatSnapshotStamp,
   groupCommitsByDay,
   hasCollaborators,
+  isAgentCommit,
   signedWords,
 } from '../src/history/summary';
 import { localIso, makeChange, makeCommit, textOf } from './history-fixtures';
@@ -189,5 +192,22 @@ describe('linha do tempo', () => {
     expect(
       hasCollaborators([makeCommit(), makeCommit({ id: 'k2', authorId: 'u2' })]),
     ).toBe(true);
+  });
+});
+
+describe('atribuição de agente', () => {
+  it('reconhece commits emitidos por token de agente', () => {
+    expect(isAgentCommit(makeCommit())).toBe(false);
+    expect(isAgentCommit(makeCommit({ issuedByName: 'Ana Souza' }))).toBe(true);
+  });
+
+  it('mostra o autor do texto e o emissor do token', () => {
+    expect(
+      agentAttribution(makeCommit({ authorName: 'Qwen Code', issuedByName: 'Ana Souza' })),
+    ).toBe('editado por Qwen Code · token de Ana Souza');
+  });
+
+  it('rotula o ponto de agente', () => {
+    expect(AGENT_COMMIT_LABEL).toBe('Editado por agente');
   });
 });

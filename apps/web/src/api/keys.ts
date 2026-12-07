@@ -14,4 +14,5 @@ export const queryKeys = {
   acronyms: (projectId: string) => ['project', projectId, 'acronyms'] as const,
   comments: (projectId: string) => ['project', projectId, 'comments'] as const,
   members: (projectId: string) => ['project', projectId, 'members'] as const,
+  agentTokens: (projectId: string) => ['project', projectId, 'agent-tokens'] as const,
 };

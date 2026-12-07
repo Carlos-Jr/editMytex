@@ -51,6 +51,7 @@ export function makeCommit(overrides: Partial<ProjectCommit> = {}): ProjectCommi
     projectId: PROJECT_ID,
     authorId: 'u1',
     authorName: 'Ana Souza',
+    issuedByName: null,
     trigger: 'auto',
     label: null,
     createdAt: ISO,

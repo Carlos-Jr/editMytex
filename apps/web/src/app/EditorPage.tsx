@@ -13,6 +13,7 @@ import {
 } from '../api/hooks';
 import { useComments } from '../api/comments';
 import { useAuth } from './AuthContext';
+import { AgentTokensDialog } from '../dialogs/AgentTokensDialog';
 import { GeneratePdfDialog } from '../dialogs/GeneratePdfDialog';
 import { SettingsDialog } from '../dialogs/SettingsDialog';
 import { ShareDialog } from '../dialogs/ShareDialog';
@@ -90,6 +91,7 @@ export function EditorPage() {
   const [pdfMode, setPdfMode] = useState<CompileMode>('full');
   const [preparingPdf, setPreparingPdf] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
+  const [agentTokensOpen, setAgentTokensOpen] = useState(false);
   const [readerBibId, setReaderBibId] = useState<string | null>(null);
   const [pendingTarget, setPendingTarget] = useState<{
     chapterId: string;
@@ -393,6 +395,7 @@ export function EditorPage() {
         saveState={saveState}
         onRetrySave={() => void chapterRef.current?.flush()}
         onOpenSettings={() => openSettings('modelo')}
+        onOpenAgentTokens={() => setAgentTokensOpen(true)}
         onGeneratePdf={() => void handleGeneratePdf('full')}
         onGeneratePdfDraft={() => void handleGeneratePdf('draft')}
         generatingPdf={preparingPdf}
@@ -494,6 +497,12 @@ export function EditorPage() {
         projectId={project.id}
         canManage={canModerate}
         onClose={() => setShareOpen(false)}
+      />
+
+      <AgentTokensDialog
+        open={agentTokensOpen}
+        projectId={project.id}
+        onClose={() => setAgentTokensOpen(false)}
       />
 
       <GeneratePdfDialog

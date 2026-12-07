@@ -9,6 +9,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeftRight,
   Bookmark,
+  Bot,
   Clock3,
   FileDown,
   LogOut,
@@ -23,12 +24,15 @@ import { TextField } from '../ui/TextField';
 import { useHistory } from './context';
 import { SnapshotActions } from './SnapshotActions';
 import {
+  AGENT_COMMIT_LABEL,
   TRIGGER_LABELS,
+  agentAttribution,
   commitSummary,
   formatCommitTime,
   formatTotalWords,
   groupCommitsByDay,
   hasCollaborators,
+  isAgentCommit,
 } from './summary';
 import { t } from '@editmytex/shared';
 
@@ -152,7 +156,11 @@ export function HistoryPanel() {
               <h3 className="history-day__label">{group.label}</h3>
               <ul className="history-day__list">
                 {group.commits.map((commit) => {
-                  const Icon = TRIGGER_ICONS[commit.trigger];
+                  const agent = isAgentCommit(commit);
+                  const Icon = agent ? Bot : TRIGGER_ICONS[commit.trigger];
+                  const triggerLabel = agent
+                    ? AGENT_COMMIT_LABEL
+                    : TRIGGER_LABELS[commit.trigger];
                   const selected = commit.id === selectedCommitId;
                   return (
                     <li key={commit.id}>
@@ -171,15 +179,19 @@ export function HistoryPanel() {
                         <span
                           className="history-item__trigger"
                           role="img"
-                          title={TRIGGER_LABELS[commit.trigger]}
-                          aria-label={TRIGGER_LABELS[commit.trigger]}
+                          title={triggerLabel}
+                          aria-label={triggerLabel}
                         >
                           <Icon size={14} aria-hidden="true" />
                         </span>
                         <span className="history-item__body">
                           <span className="history-item__summary">{commitSummary(commit)}</span>
                           <span className="history-item__meta">
-                            {showAuthor ? `${commit.authorName} · ` : ''}
+                            {agent
+                              ? `${agentAttribution(commit)} · `
+                              : showAuthor
+                                ? `${commit.authorName} · `
+                                : ''}
                             {formatTotalWords(commit.totalWords)}
                           </span>
                           {commit.label ? (

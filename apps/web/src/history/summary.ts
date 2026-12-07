@@ -137,6 +137,22 @@ export function hasCollaborators(commits: ProjectCommit[]): boolean {
   return new Set(commits.map((commit) => commit.authorId)).size > 1;
 }
 
+/** Rótulo do ponto editado por um agente externo. */
+export const AGENT_COMMIT_LABEL = t('Editado por agente');
+
+/** Commits de agente são os que trazem o emissor do token. */
+export function isAgentCommit(commit: ProjectCommit): boolean {
+  return commit.issuedByName !== null;
+}
+
+/** Atribuição do ponto de agente: quem escreveu e quem emitiu o token. */
+export function agentAttribution(commit: ProjectCommit): string {
+  return t('editado por {authorName} · token de {issuedByName}', {
+    authorName: commit.authorName,
+    issuedByName: commit.issuedByName ?? '',
+  });
+}
+
 export function formatTotalWords(words: number): string {
   const label = words === 1 ? t('palavra') : t('palavras');
   return `${words.toLocaleString(intlLocale())} ${label}`;

@@ -11,6 +11,7 @@ import type { ProjectRole } from '@editmytex/shared';
 import {
   AlertCircle,
   BookOpen,
+  Bot,
   Check,
   ChevronDown,
   Clock,
@@ -73,6 +74,8 @@ export interface AppHeaderProps {
   saveState?: SaveState;
   onRetrySave?: () => void;
   onOpenSettings?: () => void;
+  /** Abre a gestão dos tokens de agente (somente o dono). */
+  onOpenAgentTokens?: () => void;
   onGeneratePdf?: () => void;
   /** "PDF rápido (rascunho)": mesmo diálogo, sem capa nem pré-textuais. */
   onGeneratePdfDraft?: () => void;
@@ -249,6 +252,7 @@ export function AppHeader({
   saveState,
   onRetrySave,
   onOpenSettings,
+  onOpenAgentTokens,
   onGeneratePdf,
   onGeneratePdfDraft,
   generatingPdf = false,
@@ -485,6 +489,17 @@ export function AppHeader({
                     }}
                   >
                     {t('Compartilhar')}
+                  </MenuItem>
+                ) : null}
+                {role === 'owner' && onOpenAgentTokens ? (
+                  <MenuItem
+                    icon={<Bot size={16} />}
+                    onSelect={() => {
+                      close();
+                      onOpenAgentTokens();
+                    }}
+                  >
+                    {t('Agentes e tokens')}
                   </MenuItem>
                 ) : null}
               </Menu>
