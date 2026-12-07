@@ -6,6 +6,8 @@ export * from './acronyms.js';
 export * from './code/languages.js';
 export * from './numbering.js';
 export * from './markdown/docToMarkdown.js';
+export * from './markdown/markdownToDoc.js';
+export * from './docSurgery.js';
 export * from './bibtex/index.js';
 export * from './writing/outlines.js';
 export * from './style/index.js';

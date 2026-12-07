@@ -18,6 +18,8 @@ export interface User {
   displayName: string;
   role: UserRole;
   createdAt: string; // ISO 8601
+  /** Usuário-agente (token de API): não aparece em membros/admin, só no histórico. */
+  isAgent?: boolean;
 }
 
 // ---------------------------------------------------------------------------
@@ -383,6 +385,8 @@ export interface ProjectCommit {
   projectId: string;
   authorId: string;
   authorName: string;
+  /** Para commits de agente: usuário que emitiu o token (null nos demais). */
+  issuedByName: string | null;
   trigger: CommitTrigger;
   /** Nome dado pelo usuário ("Versão enviada ao orientador"); nomeados nunca são podados */
   label: string | null;
@@ -510,3 +514,43 @@ export interface WritingStats {
   streak: number;          // dias consecutivos (até hoje ou ontem) com saldo > 0
   dailyGoal: number | null;
 }
+
+// ---------------------------------------------------------------------------
+// Agentes externos (tokens de API com escopo de projeto)
+// ---------------------------------------------------------------------------
+
+/** Token temporário que dá a um agente de IA acesso a um único projeto. */
+export interface AgentToken {
+  id: string;
+  projectId: string;
+  /** Nome do agente, ex.: "Qwen Code". */
+  agentName: string;
+  /** Modelo usado pelo agente, ex.: "Qwen 4.8Max". */
+  model: string;
+  /** Identificador do usuário-agente (linha em users com isAgent = true). */
+  agentUserId: string;
+  createdAt: string;
+  expiresAt: string;
+  /** Revogação; null enquanto ativo. */
+  revokedAt: string | null;
+  /** Nome de exibição do usuário que emitiu o token. */
+  issuerName: string;
+}
+
+/** Dados para criar um token. */
+export interface AgentTokenCreate {
+  agentName: string;
+  model: string;
+  /** Validade em horas (padrão 24, máximo 720). */
+  expiresInHours?: number;
+}
+
+/** Token recém-criado: o token em claro aparece UMA ÚNICA vez aqui. */
+export interface AgentTokenCreated {
+  /** Token em claro para repassar ao agente (Bearer). Não é armazenado. */
+  token: string;
+  agentToken: AgentToken;
+}
+
+/** Formato do conteúdo enviado pelo agente para edição. */
+export type AgentContentFormat = 'latex' | 'markdown' | 'doc';
