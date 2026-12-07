@@ -26,6 +26,8 @@ import { registerStatsRoutes } from './routes/stats.js';
 import { registerDoiRoutes } from './routes/doi.js';
 import { registerExportRoutes } from './routes/export.js';
 import { registerAttachmentRoutes } from './routes/attachments.js';
+import { registerAgentRoutes } from './routes/agent.js';
+import { registerAgentTokenRoutes } from './routes/agent-tokens.js';
 import { registerAssistantRoutes } from './routes/assistant.js';
 import { registerAssistantChatRoutes } from './routes/assistant-chat.js';
 import { registerHistoryRoutes } from './routes/history.js';
@@ -189,6 +191,8 @@ export async function buildApp({
   registerDoiRoutes(app, projectScopedDeps);
   registerExportRoutes(app, projectScopedDeps);
   registerAttachmentRoutes(app, projectScopedDeps);
+  registerAgentTokenRoutes(app, { db, config, guards });
+  registerAgentRoutes(app, { db, config, guards, presence });
 
   return app;
 }

@@ -368,3 +368,150 @@ export const bibEntryUpdateSchema = z
 export const bibImportSchema = z.object({
   bibtex: z.string().min(1, t('Cole o conteúdo BibTeX para importar.')),
 });
+
+// ---------------------------------------------------------------------------
+// Agentes externos (tokens de API com escopo de projeto)
+// ---------------------------------------------------------------------------
+
+export const AGENT_CONTENT_FORMATS = ['latex', 'markdown', 'doc'] as const;
+
+const agentFormatSchema = z.enum(AGENT_CONTENT_FORMATS, {
+  message: t('Formato de conteúdo inválido. Use "latex", "markdown" ou "doc".'),
+});
+
+const agentContentSchema = z.string({
+  message: t('O conteúdo deve ser um texto.'),
+});
+
+/** Alvo de seção: título do heading ou rótulo estável (sec-…). */
+export const agentSectionSchema = z.object({
+  heading: z.string().trim().max(500, t('O título da seção é longo demais.')).optional(),
+  label: z.string().trim().max(200, t('O rótulo da seção é longo demais.')).optional(),
+});
+
+const agentAnchorSchema = z
+  .string()
+  .trim()
+  .max(5_000, t('O trecho de referência é longo demais.'));
+
+const agentBaseContentHashSchema = z
+  .string()
+  .regex(/^[0-9a-f]{6,32}$/, t('A versão de origem do capítulo é inválida.'));
+
+export const agentTokenCreateSchema = z.object({
+  agentName: z
+    .string()
+    .trim()
+    .min(1, t('Informe o nome do agente.'))
+    .max(200, t('O nome do agente deve ter no máximo 200 caracteres.')),
+  model: z
+    .string()
+    .trim()
+    .min(1, t('Informe o modelo do agente.'))
+    .max(200, t('O nome do modelo deve ter no máximo 200 caracteres.')),
+  expiresInHours: z
+    .number()
+    .int(t('A validade deve ser um número inteiro de horas.'))
+    .min(1, t('A validade deve ser de pelo menos 1 hora.'))
+    .max(720, t('A validade deve ser de no máximo 720 horas.'))
+    .optional(),
+});
+
+export const agentChapterCreateSchema = z.object({
+  title: z
+    .string()
+    .trim()
+    .min(1, t('Informe o título do capítulo.'))
+    .max(300, t('O título deve ter no máximo 300 caracteres.')),
+  content: agentContentSchema,
+  format: agentFormatSchema,
+  kind: z.enum(CHAPTER_KINDS).optional(),
+});
+
+export const agentAppendSchema = z.object({
+  content: agentContentSchema,
+  format: agentFormatSchema,
+  baseContentHash: agentBaseContentHashSchema.optional(),
+});
+
+export const agentParagraphInsertSchema = z.object({
+  content: agentContentSchema,
+  format: agentFormatSchema,
+  section: agentSectionSchema.optional(),
+  after: agentAnchorSchema.optional(),
+  baseContentHash: agentBaseContentHashSchema.optional(),
+});
+
+export const agentParagraphReplaceSchema = z.object({
+  find: agentAnchorSchema,
+  content: agentContentSchema,
+  format: agentFormatSchema,
+  section: agentSectionSchema.optional(),
+  baseContentHash: agentBaseContentHashSchema.optional(),
+});
+
+export const agentSectionBodySchema = z.object({
+  section: agentSectionSchema,
+  content: agentContentSchema,
+  format: agentFormatSchema,
+  baseContentHash: agentBaseContentHashSchema.optional(),
+});
+
+export const agentFigureInsertSchema = z.object({
+  imageId: z
+    .string()
+    .trim()
+    .min(1, t('Informe a imagem da figura.'))
+    .max(200, t('O identificador da imagem é inválido.')),
+  caption: z.string().trim().max(500, t('A legenda deve ter no máximo 500 caracteres.')).optional(),
+  label: z.string().trim().max(200, t('O rótulo deve ter no máximo 200 caracteres.')).optional(),
+  section: agentSectionSchema.optional(),
+  after: agentAnchorSchema.optional(),
+  baseContentHash: agentBaseContentHashSchema.optional(),
+});
+
+export const agentWholeContentSchema = z.object({
+  content: agentContentSchema,
+  format: agentFormatSchema,
+  baseContentHash: agentBaseContentHashSchema,
+});
+
+const agentReferenceDataSchema = z.object(
+  {
+    key: z.string().trim().max(200, t('A chave deve ter no máximo 200 caracteres.')).optional(),
+    type: z.enum(BIB_ENTRY_TYPES, {
+      message: t('Informe o tipo da referência (type): article, book, inproceedings…'),
+    }),
+    fields: z.record(z.string(), z.string({ message: t('Os campos devem ser textos.') }), {
+      message: t('Informe os campos da referência (fields).'),
+    }),
+  },
+  { message: t('Os dados da referência (dados) devem ser um objeto.') },
+);
+
+export const agentBibliographySchema = z.object({
+  doi: z.string().trim().max(500, t('O DOI é longo demais.')).optional(),
+  dados: agentReferenceDataSchema.optional(),
+});
+
+export const agentAcronymSchema = z.object({
+  sigla: z
+    .string()
+    .trim()
+    .min(1, t('Informe a sigla.'))
+    .max(40, t('A sigla deve ter no máximo 40 caracteres.')),
+  significado: z
+    .string()
+    .trim()
+    .min(1, t('Informe a forma por extenso.'))
+    .max(300, t('A forma por extenso deve ter no máximo 300 caracteres.')),
+});
+
+export const commitLabelSchema = z.object({
+  label: z
+    .string()
+    .trim()
+    .min(1, t('Informe o nome do ponto.'))
+    .max(200, t('O nome do ponto deve ter no máximo 200 caracteres.'))
+    .optional(),
+});
